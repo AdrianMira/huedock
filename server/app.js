@@ -18,18 +18,30 @@ app.get("/api/health", (req, res) => {
     });
 })
 
+
 app.get("/api/palettes", async (req, res, next) => {
     try {
+        let search = "";
+
+        if (typeof req.query.search === "string") {
+            search = req.query.search.trim();
+        }
+
         const palettes = await pool.query(
-            "SELECT p.id, p.name, c.hex_code, c.position FROM palettes p LEFT JOIN colors c ON p.id = c.palette_id ORDER BY p.id ASC, c.position ASC"
+            `SELECT p.id, p.name, c.hex_code, c.position
+             FROM palettes p
+             LEFT JOIN colors c ON p.id = c.palette_id
+             WHERE p.name ILIKE $1
+             ORDER BY p.id ASC, c.position ASC`,
+            [`%${search}%`]
         );
 
         const resPalettes = [];
 
         for (const row of palettes.rows) {
-            let currentPalette = resPalettes.find(
-                palette => palette.id === row.id
-            );
+            let currentPalette = resPalettes.find((palette) => {
+                return palette.id === row.id;
+            });
 
             if (!currentPalette) {
                 currentPalette = {
@@ -49,10 +61,10 @@ app.get("/api/palettes", async (req, res, next) => {
         res.status(200).json(resPalettes);
 
     } catch (error) {
-        console.error(error);
         next(error);
     }
 });
+
 
 app.post("/api/palettes", async (req, res, next) => {
     const reqPalette = req.body;

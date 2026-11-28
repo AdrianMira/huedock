@@ -1,4 +1,30 @@
-// Global variables
+import {
+    rgbStringToHex,
+    hexToHsl,
+    hslToHex
+} from "./color-utils.js";
+
+import {
+    generateComplementaryPalette,
+    generateAnalogousPalette,
+    generateTriadicPalette,
+    generateMonochromaticPalette,
+    generateSplitComplementaryPalette,
+    generateTetradicPalette,
+    applyRandomStyle,
+    generateRandomColor
+} from "./color-generation.js";
+
+import {
+    createColorCard,
+    renderColorCards,
+    updatePalette,
+    updateDeleteIcons
+} from "./generator-ui.js";
+
+import { renderSavedPalettes } from "./saved-palettes-ui.js";
+
+// APPLICATION STATE
 const paletteObj = {
     paletteName: "Palette",
     colors: [
@@ -10,7 +36,7 @@ const paletteObj = {
 
 let savedPalettes = [];
 
-// Settings
+// Generation settings
 const settingsObj = {
     generationModes: {
         random: generateRandomPalette,
@@ -39,18 +65,16 @@ const settingsObj = {
     ]
 }
 
-// random color
+// Color card limits
 const MIN_COLOR_CARDS = 3;
 const MAX_COLOR_CARDS = 5;
 
-// edit color
+// Currently edited card
 let editingColorCard = null;
 
-/////////////////////////////////////////
+// DOM REFERENCES — GENERATOR
 
-// DOM Elements -GENERATOR-
-
-// Generate button & modals
+// Generation controls and settings dialog
 const generateBtn = document.querySelector(".generation-buttons__generate");
 
 const settingsBtn = document.querySelector(".generation-buttons__settings");
@@ -73,55 +97,131 @@ const savePaletteModal = document.querySelector(".save-palette-dialog");
 const savePaletteCloseBtn = savePaletteModal.querySelector("button[type=button]");
 const savePaletteNameInput = savePaletteModal.querySelector("#palette-name");
 
-// Generate colors
+// Generation mode selector
 const settingsGenerationMode = settingsModal.querySelector("#generation-mode");
 
-// Palette & color options
+// Color cards and preview
 const palette = document.querySelector(".palette");
 const colorCardList = document.querySelector(".palette__color-list");
 const addColorBtn = document.querySelector(".palette__add-color");
 
 const palettePreview = document.querySelector(".palette-preview");
 
-// Color count
+// Color counters
 const paletteNColors = document.querySelector(".palette-options .number-of-colors");
 const savePaletteModalNColors = savePaletteModal.querySelector(".number-of-colors");
 
-// Mode links & Views
+// Navigation and views
 const generatorModeLink = document.querySelector("#generator-mode");
 const savedPalettesModeLink = document.querySelector("#saved-palettes-mode");
 
 const generatorModeView = document.querySelector(".generator-view");
 const savedPalettesModeView = document.querySelector(".saved-palettes-view");
 
-///////////
-// DOM Elements -SAVED PALETTES-
+// DOM REFERENCES — SAVED PALETTES
 
-// Modals
+// Delete confirmation dialog
 const deletePaleteModal = document.querySelector(".dialog-delete-palette");
 const deletePaleteModalCancelBtn = deletePaleteModal.querySelector(".btn--secondary");
 const deletePaleteModalConfirmBtn = deletePaleteModal.querySelector(".btn--danger");
 const namePaleteModal = deletePaleteModal.querySelector(".palette-name");
 
-// Palette list
+// Saved palette list and counter
 const savedPalettesList = savedPalettesModeView.querySelector(".saved-palettes__list");
 const numberPalettes = savedPalettesModeView.querySelector(".number-of-palettes");
 
-///////////
+// Search controls
+const searchPalettesInput = document.querySelector("#search-palettes");
+const showAllPalettesBtn = document.querySelector("#show-all-palettes");
 
-/////////////////////////////////////////
+// GENERATOR CONTROLLER FUNCTIONS
 
-// Initial web state
-renderColorCards();
-updateDeleteIcons();
-renderSavedPalettes();
+function generatePalette() {
+    const colorCards = palette.querySelectorAll(".color-card");
+    const unlockedIndexes = [];
 
-/////////////////////////////////////////
+    // Find unlocked cards
+    for (let i = 0; i < colorCards.length; i++) {
+        if (!colorCards[i].classList.contains("locked")) {
+            unlockedIndexes.push(i);
+        }
+    }
 
-///////////
-// DOM Events -GENERATOR-
+    if (unlockedIndexes.length === 0) return;
 
-// Nav links
+    const generationMode = settingsObj.generationModes[settingsObj.actualMode];
+
+    if (settingsObj.actualMode === "random") {
+        generationMode();
+    } else {
+        // First pass: generate hues
+        const hues = generationMode(unlockedIndexes.length, settingsObj);
+
+        // Second pass: apply a visual style
+        const colors = applyRandomStyle(hues);
+
+        // Update unlocked colors
+        for (let i = 0; i < unlockedIndexes.length; i++) {
+            const originalIndex = unlockedIndexes[i];
+            paletteObj.colors[originalIndex] = colors[i];
+        }
+    }
+
+    renderColorCards(colorCardList, paletteObj);
+}
+
+function generateRandomPalette() {
+    const paletteColorCards = palette.querySelectorAll(".color-card");
+
+    for (let i = 0; i < paletteColorCards.length; i++) {
+        const colorCard = paletteColorCards[i];
+
+        // Do not change locked colors
+        if (colorCard.classList.contains("locked")) {
+            continue;
+        }
+        paletteObj.colors[i] = rgbStringToHex(generateRandomColor());
+    }
+}
+
+// SETTINGS UI HELPER
+
+function updateReferenceControls() {
+    const isRandom = settingsGenerationMode.value === "random";
+    const useReferenceColor = settingsColorCheckBox.checked;
+
+    settingsColorCheckBox.disabled = isRandom;
+
+    settingsColorInput.disabled = isRandom || !useReferenceColor;
+    settingsColorCodeInput.disabled = isRandom || !useReferenceColor;
+
+    if (useReferenceColor && !isRandom) {
+        settingsColorDescription.textContent =
+            settingsObj.referenceColorDescriptions[0][1];
+    } else {
+        settingsColorDescription.textContent =
+            settingsObj.referenceColorDescriptions[1][1];
+    }
+}
+
+// INPUT VALIDATION HELPERS
+
+function isValidHex(hex) {
+    return /^#[0-9a-fA-F]{6}$/.test(hex);
+}
+
+function isValidPaletteName(name) {
+    return name.trim().length > 0 && name.trim().length <= 50;
+}
+
+// INITIAL RENDER
+renderColorCards(colorCardList, paletteObj);
+updateDeleteIcons(colorCardList, MIN_COLOR_CARDS);
+renderSavedPalettes(savedPalettes, savedPalettesList, numberPalettes);
+
+// EVENT LISTENERS
+
+// Navigation between generator and saved palettes
 generatorModeLink.addEventListener("click", (e) => {
     e.preventDefault();
 
@@ -164,7 +264,7 @@ savedPalettesModeLink.addEventListener("click", async (e) => {
         const data = await response.json();
         savedPalettes = [...data];
 
-        renderSavedPalettes();
+        renderSavedPalettes(savedPalettes, savedPalettesList, numberPalettes);
 
     } catch (error) {
         console.error("Error loading palettes:", error);
@@ -173,16 +273,14 @@ savedPalettesModeLink.addEventListener("click", async (e) => {
     }
 })
 
-// palette generation
+// Generate palette
 generateBtn.addEventListener("click", () => {
     generatePalette();
 })
 
-/////////////////////////////////////////
+// Generator dialogs
 
-// Modals
-
-// settings modal
+// Generation settings
 settingsBtn.addEventListener("click", () => {
     settingsGenerationMode.value = settingsObj.actualMode;
 
@@ -251,9 +349,7 @@ settingsCloseBtn.addEventListener("click", () => {
     settingsModal.close();
 });
 
-
-// edit color modal
-
+// Edit color dialog
 editColorCodeInput.addEventListener("input", () => {
     editColorCodeInput.setCustomValidity("");
 
@@ -284,16 +380,15 @@ editColorModal.addEventListener("submit", (e) => {
 
     paletteObj.colors[index] = newColor.toUpperCase();
 
-    renderColorCards();
+    renderColorCards(colorCardList, paletteObj);
     editColorModal.close();
 });
-
 
 editColorCloseBtn.addEventListener("click", () => {
     editColorModal.close();
 })
 
-// save palette modal
+// Save palette dialog and API request
 savePaletteBtn.addEventListener("click", () => {
     savePaletteModal.showModal();
 
@@ -361,7 +456,7 @@ savePaletteModal.addEventListener("submit", async (e) => {
         savePaletteModal.close();
         savePaletteNameInput.value = "";
 
-        renderSavedPalettes();
+        renderSavedPalettes(savedPalettes, savedPalettesList, numberPalettes);
 
     } catch (error) {
         console.error("Error saving palette:", error);
@@ -374,7 +469,7 @@ savePaletteModal.addEventListener("submit", async (e) => {
 
 });
 
-// palette
+// Color card interactions: delete, lock and edit
 palette.addEventListener("click", (e) => {
 
     // Delete color
@@ -389,7 +484,7 @@ palette.addEventListener("click", (e) => {
                 const colorIndex = paletteColorCards.indexOf(colorCard);
 
                 colorCard.remove();
-                updatePalette();
+                updatePalette(colorCardList, paletteObj);
 
                 // Update palette preview
                 const palettePreviewColors = savePaletteModal.querySelectorAll(".palette-preview__color");
@@ -400,7 +495,7 @@ palette.addEventListener("click", (e) => {
                 savePaletteModalNColors.textContent = paletteColorCards.length - 1;
 
                 addColorBtn.classList.remove("hidden");
-                updateDeleteIcons();
+                updateDeleteIcons(colorCardList, MIN_COLOR_CARDS);
             }
         }
     }
@@ -422,7 +517,7 @@ palette.addEventListener("click", (e) => {
             lockBtn.setAttribute("aria-label", "Lock color");
         }
 
-        updateDeleteIcons();
+        updateDeleteIcons(colorCardList, MIN_COLOR_CARDS);
     }
 
     // Edit color
@@ -448,15 +543,15 @@ addColorBtn.addEventListener("click", () => {
     const paletteColorCards = palette.querySelectorAll(".color-card");
 
     if (paletteColorCards.length < MAX_COLOR_CARDS) {
-        createColorCard();
-        updatePalette();
+        createColorCard(colorCardList, palettePreview);
+        updatePalette(colorCardList, paletteObj);
 
         // update number colors text
         paletteNColors.textContent = paletteColorCards.length + 1;
         savePaletteModalNColors.textContent = paletteColorCards.length + 1;
 
         // update delete img
-        updateDeleteIcons();
+        updateDeleteIcons(colorCardList, MIN_COLOR_CARDS);
     }
 
     if (paletteColorCards.length === MAX_COLOR_CARDS - 1) {
@@ -464,9 +559,7 @@ addColorBtn.addEventListener("click", () => {
     }
 });
 
-/////////////////////////////////////////
-///////////
-// DOM Events -SAVED PALETTES-
+// SAVED PALETTE EVENTS
 
 savedPalettesList.addEventListener("click", (e) => {
     // Load palette --> GENERATOR
@@ -494,16 +587,16 @@ savedPalettesList.addEventListener("click", (e) => {
 
             // Create cards and render
             for (const color of paletteObj.colors) {
-                createColorCard();
+                createColorCard(colorCardList, palettePreview);
             }
-            renderColorCards();
+            renderColorCards(colorCardList, paletteObj);
 
             // Update counters
             paletteNColors.textContent = paletteObj.colors.length;
             savePaletteModalNColors.textContent = paletteObj.colors.length;
 
             // Update delete icons
-            updateDeleteIcons();
+            updateDeleteIcons(colorCardList, MIN_COLOR_CARDS);
 
             // Show or hide Add Color
             if (paletteObj.colors.length >= MAX_COLOR_CARDS) {
@@ -562,7 +655,7 @@ deletePaleteModalConfirmBtn.addEventListener("click", async () => {
         }
 
         savedPalettes.splice(paletteDeletedIndex, 1);
-        renderSavedPalettes();
+        renderSavedPalettes(savedPalettes, savedPalettesList, numberPalettes);
 
         deletePaleteModal.close();
 
@@ -577,675 +670,32 @@ deletePaleteModalConfirmBtn.addEventListener("click", async () => {
 
 });
 
-/////////////////////////////////////////
+searchPalettesInput.addEventListener("change", async () => {
+    const search = searchPalettesInput.value.trim();
+    const url = `/api/palettes?search=${encodeURIComponent(search)}`;
 
-// Create color card
-function createColorCard() {
-    // create
-    const colorCard = document.createElement("div");
-    const colorCardWrapper = document.createElement("div");
-    const colorCardCode = document.createElement("p");
+    try {
+        savedPalettesList.textContent = "Loading palettes...";
 
-    const colorCardLockBtn = document.createElement("button");
-    const colorCardLockIcon = document.createElement("img");
+        const response = await fetch(url);
 
-    const colorCardEditBtn = document.createElement("button");
-    const colorCardEditIcon = document.createElement("img");
-
-    const colorCardDeleteBtn = document.createElement("button");
-    const colorCardDeleteIcon = document.createElement("img");
-
-    // update values
-    colorCard.classList.add("color-card");
-    colorCardWrapper.classList.add("wrapper", "flex");
-    colorCardCode.classList.add("color-card__code");
-
-    colorCardLockBtn.classList.add("btn", "btn--color-action", "color-card__lock");
-    colorCardLockBtn.ariaLabel = "block";
-    colorCardLockIcon.classList.add("btn__icon");
-    colorCardLockIcon.src = "assets/icons/lock-open.svg";
-
-    colorCardEditBtn.classList.add("btn", "btn--color-action", "color-card__edit");
-    colorCardEditBtn.ariaLabel = "edit";
-    colorCardEditIcon.classList.add("btn__icon");
-    colorCardEditIcon.src = "assets/icons/pencil-sparkles.svg"
-
-    colorCardDeleteBtn.classList.add("btn", "btn--color-action", "color-card__delete");
-    colorCardDeleteBtn.ariaLabel = "delete";
-    colorCardDeleteIcon.classList.add("btn__icon");
-    colorCardDeleteIcon.src = "assets/icons/trash.svg"
-
-    colorCardLockBtn.type = "button";
-    colorCardEditBtn.type = "button";
-    colorCardDeleteBtn.type = "button";
-
-    colorCard.style.backgroundColor = "#FFFFFF";
-    colorCardCode.textContent = "#FFFFFF";
-
-    // append
-    colorCardWrapper.append(
-        colorCardCode,
-        colorCardLockBtn,
-        colorCardEditBtn,
-        colorCardDeleteBtn
-    );
-
-    colorCardLockBtn.append(colorCardLockIcon);
-    colorCardEditBtn.append(colorCardEditIcon);
-    colorCardDeleteBtn.append(colorCardDeleteIcon);
-
-    colorCard.append(colorCardWrapper);
-    colorCardList.append(colorCard);
-
-    // create color for preview palette:
-    const previewColor = document.createElement("div");
-    previewColor.classList.add("palette-preview__color");
-    previewColor.style.backgroundColor = "#FFFFFF"
-
-    palettePreview.append(previewColor);
-}
-
-/////////////////////////////////////////
-
-// Palette Generation Algorithms
-
-
-function generatePalette() {
-    const colorCards = palette.querySelectorAll(".color-card");
-    const unlockedIndexes = [];
-
-    // Find unlocked cards
-    for (let i = 0; i < colorCards.length; i++) {
-        if (!colorCards[i].classList.contains("locked")) {
-            unlockedIndexes.push(i);
-        }
-    }
-
-    if (unlockedIndexes.length === 0) return;
-
-    const generationMode = settingsObj.generationModes[settingsObj.actualMode];
-
-    if (settingsObj.actualMode === "random") {
-        generationMode();
-    } else {
-        // First pass: generate hues
-        const hues = generationMode(unlockedIndexes.length);
-
-        // Second pass: apply a visual style
-        const colors = applyRandomStyle(hues);
-
-        // Update unlocked colors
-        for (let i = 0; i < unlockedIndexes.length; i++) {
-            const originalIndex = unlockedIndexes[i];
-            paletteObj.colors[originalIndex] = colors[i];
-        }
-    }
-
-    renderColorCards();
-}
-
-function generateRandomPalette() {
-    const paletteColorCards = palette.querySelectorAll(".color-card");
-
-    for (let i = 0; i < paletteColorCards.length; i++) {
-        const colorCard = paletteColorCards[i];
-
-        // Do not change locked colors
-        if (colorCard.classList.contains("locked")) {
-            continue;
-        }
-        paletteObj.colors[i] = rgbStringToHex(generateRandomColor());
-    }
-}
-
-function getReferenceHue() {
-    if (settingsObj.useReferenceColor) {
-        const referenceColor = hexToHsl(settingsObj.referenceColor);
-        return referenceColor.h;
-    }
-
-    return randomNumberGenerator(0, 359);
-}
-
-function generateComplementaryPalette(totalColors) {
-    const h = getReferenceHue();
-    const hComp = (h + 180) % 360;
-    const mainColorsCount = Math.ceil(totalColors / 2);
-    const hues = [];
-
-    for (let i = 0; i < totalColors; i++) {
-        if (i < mainColorsCount) {
-            hues.push(h);
-        } else {
-            hues.push(hComp);
-        }
-    }
-
-    return hues;
-}
-
-function generateAnalogousPalette(totalColors) {
-    const h = getReferenceHue();
-    const direction = randomNumberGenerator(0, 1);
-    const hues = [];
-
-    for (let i = 0; i < totalColors; i++) {
-        let hueOffset = i * 15;
-
-        if (direction === 0) {
-            hueOffset = -hueOffset;
+        if (!response.ok) {
+            throw new Error(`HTTP ERROR: ${response.status}`);
         }
 
-        const newHue = (h + hueOffset + 360) % 360;
-        hues.push(newHue);
+        savedPalettes = await response.json();
+        renderSavedPalettes(savedPalettes, savedPalettesList, numberPalettes);
+
+        searchPalettesInput.value = "";
+
+    } catch (error) {
+        console.error("Error searching palettes:", error);
+        savedPalettesList.textContent = "Error searching palettes.";
+        alert("Error searching palettes. Please try again.");
     }
-
-    return hues;
-}
-
-function generateTriadicPalette(totalColors) {
-    const h = getReferenceHue();
-    const hues = [];
-    const triadicHues = [h, (h + 120) % 360, (h + 240) % 360];
-
-    for (let i = 0; i < totalColors; i++) {
-        const hueIndex = i % 3;
-        hues.push(triadicHues[hueIndex]);
-    }
-
-    return hues;
-}
-
-function generateMonochromaticPalette(totalColors) {
-    const h = getReferenceHue();
-    const hues = [];
-
-    for (let i = 0; i < totalColors; i++) {
-        hues.push(h);
-    }
-
-    return hues;
-}
-
-function generateSplitComplementaryPalette(totalColors) {
-    const h = getReferenceHue();
-    const hues = [];
-    const splitHues = [h, (h + 150) % 360, (h + 210) % 360];
-
-    for (let i = 0; i < totalColors; i++) {
-        const hueIndex = i % 3;
-        hues.push(splitHues[hueIndex]);
-    }
-
-    return hues;
-}
-
-function generateTetradicPalette(totalColors) {
-    const h = getReferenceHue();
-    const hues = [];
-    const tetradicHues = [h, (h + 60) % 360, (h + 180) % 360, (h + 240) % 360];
-
-    for (let i = 0; i < totalColors; i++) {
-        const hueIndex = i % 4;
-        hues.push(tetradicHues[hueIndex]);
-    }
-
-    return hues;
-}
-
-function applyRandomStyle(hues) {
-    const colors = [];
-    const style = randomNumberGenerator(1, 5);
-    const mainColorIndex = randomNumberGenerator(0, hues.length - 1);
-    const neutralIndexes = [];
-
-    // Choose neutral color positions
-    if (style === 5 && hues.length >= 3) {
-        let neutralCount = 1;
-
-        if (hues.length >= 4) {
-            neutralCount = randomNumberGenerator(1, 2);
-        }
-
-        while (neutralIndexes.length < neutralCount) {
-            const index = randomNumberGenerator(0, hues.length - 1);
-
-            if (!neutralIndexes.includes(index)) {
-                neutralIndexes.push(index);
-            }
-        }
-    }
-
-    // Set lightness range depending on style
-    let minLightness = 30;
-    let maxLightness = 80;
-
-    if (style === 1) {
-        // Pastel
-        minLightness = 56;
-        maxLightness = 92;
-    } else if (style === 2) {
-        // Vibrant
-        minLightness = 30;
-        maxLightness = 75;
-    } else if (style === 3) {
-        // Dark with light accent
-        minLightness = 25;
-        maxLightness = 45;
-    } else if (style === 4) {
-        // Main and secondary
-        minLightness = 30;
-        maxLightness = 82;
-    }
-
-    // Generate different lightness levels
-    const lightnessLevels = [];
-    let levelsCount = hues.length;
-
-    if (style === 3) {
-        levelsCount--;
-    }
-
-    for (let i = 0; i < levelsCount; i++) {
-        let l;
-
-        if (levelsCount === 1) {
-            l = Math.round((minLightness + maxLightness) / 2);
-        } else {
-            const step = (maxLightness - minLightness) / (levelsCount - 1);
-            l = Math.round(minLightness + step * i);
-        }
-
-        lightnessLevels.push(l);
-    }
-
-    // Add one light color to the dark style
-    if (style === 3) {
-        lightnessLevels.push(75);
-    }
-
-    // Shuffle lightness levels
-    for (let i = lightnessLevels.length - 1; i > 0; i--) {
-        const randomIndex = randomNumberGenerator(0, i);
-        const temporaryValue = lightnessLevels[i];
-
-        lightnessLevels[i] = lightnessLevels[randomIndex];
-        lightnessLevels[randomIndex] = temporaryValue;
-    }
-
-    // Apply visual style
-    for (let i = 0; i < hues.length; i++) {
-        const h = hues[i];
-        const l = lightnessLevels[i];
-        let s;
-
-        if (style === 1) {
-            // Pastel
-            s = randomNumberGenerator(40, 70);
-        } else if (style === 2) {
-            // Vibrant
-            s = randomNumberGenerator(70, 95);
-        } else if (style === 3) {
-            // Dark with light accent
-            s = randomNumberGenerator(35, 80);
-        } else if (style === 4) {
-            // Main and secondary
-            if (i === mainColorIndex) {
-                s = randomNumberGenerator(80, 95);
-            } else {
-                s = randomNumberGenerator(15, 50);
-            }
-        } else {
-            // Colors with neutrals
-            if (neutralIndexes.includes(i)) {
-                s = randomNumberGenerator(0, 12);
-            } else {
-                s = randomNumberGenerator(60, 90);
-            }
-        }
-
-        colors.push(hslToHex(h, s, l));
-    }
-    return colors;
-}
-
-function generateRandomColor() {
-    const red = randomNumberGenerator(0, 255);
-    const green = randomNumberGenerator(0, 255);
-    const blue = randomNumberGenerator(0, 255);
-
-    return `rgb(${red}, ${green}, ${blue})`;
-}
-
-function randomNumberGenerator(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-/////////////////////////////////////////
-
-// Render Color Cards
-function renderColorCards() {
-    const paletteColorCards = palette.querySelectorAll(".color-card");
-
-    for (let i = 0; i < paletteColorCards.length; i++) {
-        const colorCard = paletteColorCards[i];
-        const colorCode = colorCard.querySelector(".color-card__code");
-
-        const currentColor = paletteObj.colors[i];
-
-        if (currentColor != null) {
-            colorCard.style.backgroundColor = currentColor;
-            colorCode.textContent = currentColor;
-        }
-    }
-}
-
-// Update Palette
-function updatePalette() {
-    const paletteColorCards = palette.querySelectorAll(".color-card");
-
-    paletteObj.colors = [];
-
-    for (const colorCard of paletteColorCards) {
-        const color = colorCard.style.backgroundColor || "#FFFFFF";
-
-        paletteObj.colors.push(rgbStringToHex(color));
-    }
-}
-
-/////////////////////////////////////////
-
-// Render Saved Palettes
-
-// Render Saved Palettes
-function renderSavedPalettes() {
-    savedPalettesList.innerHTML = "";
-
-    numberPalettes.textContent = savedPalettes.length;
-
-    if (savedPalettes.length === 0) {
-        const emptyMessageDiv = document.createElement("div");
-        emptyMessageDiv.classList.add("empty-message");
-
-        const emptyMessage = document.createElement("p");
-        emptyMessage.textContent = "No saved palettes yet...";
-
-        emptyMessageDiv.append(emptyMessage);
-        savedPalettesList.append(emptyMessageDiv);
-        return;
-    }
-
-    for (const palette of savedPalettes) {
-
-        // Create elements
-        const savedPalette = document.createElement("article");
-        const savedPaletteWrapper = document.createElement("div");
-
-        const savedPaletteInfo = document.createElement("div");
-        const savedPaletteName = document.createElement("h3");
-        const savedPaletteNColors = document.createElement("p");
-        const savedPaletteNColorsSpan = document.createElement("span");
-
-        const savedPalettePreview = document.createElement("div");
-
-        const savedPaletteButtons = document.createElement("div");
-        const savedPaletteLoadBtn = document.createElement("button");
-        const savedPaletteLoadIcon = document.createElement("img");
-        const savedPaletteDeleteBtn = document.createElement("button");
-        const savedPaletteDeleteIcon = document.createElement("img");
-
-        // Classes
-        savedPalette.classList.add("saved-palette");
-        savedPaletteWrapper.classList.add("wrapper");
-
-        savedPaletteInfo.classList.add("saved-palette__info");
-        savedPaletteNColorsSpan.classList.add("saved-palette__number-of-colors");
-
-        savedPalettePreview.classList.add("saved-palette__preview", "flex");
-
-        savedPaletteButtons.classList.add("saved-palette__buttons", "flex");
-
-        savedPaletteLoadBtn.classList.add("btn", "btn--primary");
-        savedPaletteLoadIcon.classList.add("btn__icon");
-
-        savedPaletteDeleteBtn.classList.add("btn", "btn--danger");
-        savedPaletteDeleteIcon.classList.add("btn__icon");
-
-        // Attributes and values
-        savedPalette.dataset.id = palette.id;
-
-        savedPaletteName.textContent = palette.paletteName;
-        savedPaletteNColorsSpan.textContent = palette.colors.length;
-
-        savedPaletteLoadBtn.type = "button";
-        savedPaletteLoadIcon.src = "assets/icons/move-up-right.svg";
-        savedPaletteLoadIcon.alt = "";
-
-        savedPaletteDeleteBtn.type = "button";
-        savedPaletteDeleteBtn.setAttribute("aria-label", "Delete palette");
-        savedPaletteDeleteIcon.src = "assets/icons/trash.svg";
-        savedPaletteDeleteIcon.alt = "";
-
-        // Create color preview
-        for (const color of palette.colors) {
-            const savedPaletteColor = document.createElement("div");
-
-            savedPaletteColor.classList.add("saved-palette__color");
-            savedPaletteColor.style.backgroundColor = color;
-
-            savedPalettePreview.append(savedPaletteColor);
-        }
-
-        // Append info
-        savedPaletteNColors.append(savedPaletteNColorsSpan, " colors");
-        savedPaletteInfo.append(savedPaletteName, savedPaletteNColors);
-
-        // Append buttons
-        savedPaletteLoadBtn.append(savedPaletteLoadIcon, "Load");
-        savedPaletteDeleteBtn.append(savedPaletteDeleteIcon);
-
-        savedPaletteButtons.append(
-            savedPaletteLoadBtn,
-            savedPaletteDeleteBtn
-        );
-
-        // Append card content
-        savedPaletteWrapper.append(
-            savedPaletteInfo,
-            savedPalettePreview,
-            savedPaletteButtons
-        );
-
-        savedPalette.append(savedPaletteWrapper);
-
-        // Insert into DOM
-        savedPalettesList.append(savedPalette);
-    }
-}
-
-/////////////////////////////////////////
-
-// Setting modals
-function updateReferenceControls() {
-    const isRandom = settingsGenerationMode.value === "random";
-    const useReferenceColor = settingsColorCheckBox.checked;
-
-    settingsColorCheckBox.disabled = isRandom;
-
-    settingsColorInput.disabled = isRandom || !useReferenceColor;
-    settingsColorCodeInput.disabled = isRandom || !useReferenceColor;
-
-    if (useReferenceColor && !isRandom) {
-        settingsColorDescription.textContent =
-            settingsObj.referenceColorDescriptions[0][1];
-    } else {
-        settingsColorDescription.textContent =
-            settingsObj.referenceColorDescriptions[1][1];
-    }
-}
-
-// Update color cards icons
-function updateDeleteIcons() {
-    const cards = colorCardList.querySelectorAll(".color-card");
-    const isMinimum = cards.length <= MIN_COLOR_CARDS;
-
-    for (const card of cards) {
-        const deleteIcon = card.querySelector(".color-card__delete img");
-        const isLocked = card.classList.contains("locked");
-
-        if (isMinimum || isLocked) {
-            deleteIcon.src = "assets/icons/trash-off.svg";
-        } else {
-            deleteIcon.src = "assets/icons/trash.svg";
-        }
-    }
-}
-
-
-////////////////////////////////////
-//COLOR CONVERSION
-
-function rgbToHex(r, g, b) {
-    let hexCode = "#"
-    const hexRed = (r).toString(16).padStart(2, "0");
-    const hexGreen = (g).toString(16).padStart(2, "0");
-    const hexBlue = (b).toString(16).padStart(2, "0");
-
-    hexCode = hexCode.concat(hexRed, hexGreen, hexBlue);
-    return hexCode.toUpperCase();
-}
-
-function rgbStringToHex(rgbString) {
-    if (rgbString.startsWith("#") && rgbString.length === 7) {
-        return rgbString;
-    }
-
-    const values = rgbString.replace("rgb(", "").replace(")", "");
-
-    const channels = values.split(",");
-
-    const r = Number(channels[0].trim());
-    const g = Number(channels[1].trim());
-    const b = Number(channels[2].trim());
-
-    return rgbToHex(r, g, b);
-}
-
-function hexToRgb(hex) {
-    const normalizedHex = hex.replace("#", "");
-
-    if (!/^[0-9a-fA-F]{6}$/.test(normalizedHex)) {
-        throw new Error("Invalid HEX color");
-    }
-
-    return {
-        r: parseInt(normalizedHex.slice(0, 2), 16),
-        g: parseInt(normalizedHex.slice(2, 4), 16),
-        b: parseInt(normalizedHex.slice(4, 6), 16)
-    };
-}
-
-function rgbToHsl(r, g, b) {
-    r /= 255;
-    g /= 255;
-    b /= 255;
-
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const difference = max - min;
-
-    let h = 0;
-    let s = 0;
-    let l = (max + min) / 2;
-
-    if (difference !== 0) {
-        s = difference / (1 - Math.abs(2 * l - 1));
-
-        switch (max) {
-            case r:
-                h = ((g - b) / difference) % 6;
-                break;
-            case g:
-                h = (b - r) / difference + 2;
-                break;
-            case b:
-                h = (r - g) / difference + 4;
-                break;
-        }
-
-        h *= 60;
-    }
-
-    if (h < 0) {
-        h += 360;
-    }
-
-    return {
-        h: Math.round(h),
-        s: Math.round(s * 100),
-        l: Math.round(l * 100)
-    };
-}
-
-function hexToHsl(hex) {
-    const rgb = hexToRgb(hex);
-
-    return rgbToHsl(rgb.r, rgb.g, rgb.b);
-}
-
-function hslToRgb(h, s, l) {
-    h = ((h % 360) + 360) % 360;
-    s /= 100;
-    l /= 100;
-
-    const chroma = (1 - Math.abs(2 * l - 1)) * s;
-    const x = chroma * (1 - Math.abs((h / 60) % 2 - 1));
-    const m = l - chroma / 2;
-
-    let r = 0;
-    let g = 0;
-    let b = 0;
-
-    if (h < 60) {
-        r = chroma;
-        g = x;
-    } else if (h < 120) {
-        r = x;
-        g = chroma;
-    } else if (h < 180) {
-        g = chroma;
-        b = x;
-    } else if (h < 240) {
-        g = x;
-        b = chroma;
-    } else if (h < 300) {
-        r = x;
-        b = chroma;
-    } else {
-        r = chroma;
-        b = x;
-    }
-
-    return {
-        r: Math.round((r + m) * 255),
-        g: Math.round((g + m) * 255),
-        b: Math.round((b + m) * 255)
-    };
-}
-
-function hslToHex(h, s, l) {
-    const rgb = hslToRgb(h, s, l);
-
-    return rgbToHex(rgb.r, rgb.g, rgb.b);
-}
-
-//////////////////////
-// VALIDATION
-
-function isValidHex(hex) {
-    return /^#[0-9a-fA-F]{6}$/.test(hex);
-}
-
-function isValidPaletteName(name) {
-    return name.trim().length > 0 && name.trim().length <= 50;
-}
+});
+
+showAllPalettesBtn.addEventListener("click", () => {
+    searchPalettesInput.value = "";
+    savedPalettesModeLink.click();
+});

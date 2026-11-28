@@ -5,7 +5,6 @@
     /* Backgrounds */
     --color-background: #F3F4F8;
     --color-surface: #FFFFFF;
-    --color-surface-muted: #F0F1F6;
 
     /* Typography */
     --color-text: #202333;
@@ -21,7 +20,6 @@
     --color-border-strong: #8f94a0;
 
     /* Semantic colors */
-    --color-success: #21835A;
     --color-danger: #C43D4B;
     --color-danger-subtle: #FCEBED;
 
@@ -59,8 +57,6 @@
     /* 18px */
     --font-size-xl: 1.375rem;
     /* 22px */
-    --font-size-2xl: 1.75rem;
-    /* 28px */
 
     --font-weight-regular: 400;
     --font-weight-medium: 500;
@@ -79,8 +75,6 @@
     /* 10px */
     --radius-lg: 1rem;
     /* 16px */
-    --radius-xl: 1.5rem;
-    /* 24px */
 
     /* =========================
        CONTROLS
@@ -92,15 +86,13 @@
     /* =========================
        SHADOWS
     ========================= */
-    --shadow-sm: 0 1px 3px rgb(32 35 51 / 6%);
-    --shadow-md: 0 4px 16px rgb(32 35 51 / 10%);
+    --shadow: 0 1px 3px rgb(32 35 51 / 6%);
     --shadow-dialog: 0 16px 48px rgb(32 35 51 / 18%);
 
     /* =========================
        TRANSITIONS
     ========================= */
-    --transition-fast: 150ms ease;
-    --transition-normal: 250ms ease;
+    --transition-speed: 150ms ease;
 }
 
 * {
@@ -151,9 +143,9 @@ body {
     cursor: pointer;
 
     transition:
-        background-color var(--transition-fast),
-        border-color var(--transition-fast),
-        color var(--transition-fast);
+        background-color var(--transition-speed),
+        border-color var(--transition-speed),
+        color var(--transition-speed);
 }
 
 /* Iconos */
@@ -239,6 +231,9 @@ body {
     cursor: not-allowed;
 }
 
+#show-all-palettes {
+    min-width: fit-content;
+}
 
 /* =========================
    DIALOGS
@@ -427,15 +422,14 @@ body {
     height: 100%;
     background-color: var(--color-background);
 
-    grid-template-areas:
+    grid-template-areas: "header"
         "main"
         "save"
         "generation";
-    grid-template-rows: 1fr auto auto;
+    grid-template-rows: auto 1fr auto;
 }
 
 .generator__header {
-    display: none;
     grid-area: header;
     background-color: var(--color-background);
 
@@ -499,7 +493,7 @@ body {
     border: 1px solid var(--color-border);
     /* border-radius: var(--radius-lg); */
 
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow);
 
     .flex {
         align-items: center;
@@ -529,6 +523,14 @@ body {
     color: var(--color-text);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
+}
+
+.color-card:first-child {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.color-card:last-child {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .palette__add-color {
@@ -731,6 +733,25 @@ body {
     }
 }
 
+.saved-palettes__search-input {
+    text-align: center;
+    margin-block-start: var(--space-sm);
+    margin-block-end: var(--space-md);
+
+    input[type="search"] {
+        width: 100%;
+        min-height: var(--input-min-height);
+
+        padding-inline: var(--space-md);
+
+        border: 1px solid var(--color-border-strong);
+        border-radius: var(--radius-md);
+
+        background-color: var(--color-surface);
+        font: inherit;
+    }
+}
+
 .saved-palettes__list {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
     gap: var(--space-md);
@@ -743,7 +764,7 @@ body {
     border-radius: var(--radius-md);
 
     font-family: var(--font-family);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow);
 
     h3 {
         font-size: var(--font-size-md);
@@ -878,6 +899,14 @@ body {
         opacity: 1;
     }
 
+    .color-card:first-child {
+        border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+    }
+
+    .color-card:last-child {
+        border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    }
+
     .palette__add-color {
         align-self: stretch;
         width: calc(var(--button-min-size)*2);
@@ -905,6 +934,22 @@ body {
 
     }
 
+    .saved-palettes__header h2,
+    .generator__header h2 {
+        font-size: var(--font-size-md);
+    }
+
+    .generator__header {
+        text-align: center;
+        padding-block-end: 0;
+
+        p {
+            display: none;
+        }
+    }
+
+
+
     .web-header__title {
         font-size: var(--font-size-md);
     }
@@ -920,5 +965,17 @@ body {
 
     .generation-buttons {
         padding-block: var(--space-sm);
+    }
+
+    .saved-palettes__header {
+        justify-content: center;
+
+        p {
+            display: none;
+        }
+    }
+
+    #show-all-palettes {
+        padding-inline: var(--space-sm);
     }
 }
