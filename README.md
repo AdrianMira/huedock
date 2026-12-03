@@ -1,6 +1,6 @@
-# HueDock 🎨
+# HueDock
 
-A full-stack color palette generator for creating, customizing, and saving color combinations.
+A full-stack web application for generating, customizing, and saving color palettes. The application runs locally.
 
 HueDock combines color harmony algorithms with an interactive interface and persistent storage, allowing users to experiment with colors and manage their favorite palettes.
 
@@ -41,7 +41,6 @@ huedock/
 ├── server/
 │   ├── app.js
 │   ├── database.js
-│   ├── schema.sql
 │   ├── package.json
 │   └── package-lock.json
 ├── .gitignore
@@ -87,11 +86,10 @@ Saved palettes can be retrieved, searched by name, loaded back into the generato
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/AdrianMira/huedock
 cd huedock
 ```
 
-Replace `<repository-url>` with the actual GitHub repository URL.
 
 ### 2. Install dependencies
 
@@ -99,16 +97,30 @@ Navigate to the server directory and install the dependencies:
 
 ```bash
 cd server
-npm install
+npm ci
 ```
 
-On Windows PowerShell, use `npm.cmd install` if npm scripts are blocked.
+On Windows PowerShell, use `npm.cmd ci` if npm scripts are blocked.
 
 ### 3. Set up PostgreSQL
 
 Create a PostgreSQL database called `huedock`.
 
-Run the SQL statements provided in `server/schema.sql` against that database to create the required tables.
+Connect to the `huedock` database with `psql -U YOUR_POSTGRES_USER -d huedock` or pgAdmin. Run the following SQL as the same PostgreSQL role configured for the app, or grant that role access to the tables and sequences.
+
+~~~sql
+CREATE TABLE palettes (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE colors (
+    palette_id INTEGER NOT NULL REFERENCES palettes(id) ON DELETE CASCADE,
+    hex_code VARCHAR(7) NOT NULL,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (palette_id, position)
+);
+~~~
 
 The database contains two related tables:
 
@@ -151,9 +163,16 @@ The Express server provides both the frontend and REST API.
 |---|---|---|
 | GET | `/api/health` | Check API status |
 | GET | `/api/palettes` | Retrieve saved palettes |
-| GET | `/api/palettes?search=...` | Search palettes by name |
 | POST | `/api/palettes` | Create a palette |
 | DELETE | `/api/palettes/:id` | Delete a palette |
+
+### Request and response details
+
+- `GET /api/health` returns HTTP 200 when Express responds. It does not check the PostgreSQL connection.
+- `GET /api/palettes` returns HTTP 200 with an array of objects containing `id`, `paletteName` and `colors`. Pass the optional `search` query parameter to filter by name case-insensitively. Colors are returned in their saved order.
+- `POST /api/palettes` expects JSON with a name of 1–50 characters after trimming and 3–5 six-digit HEX colors. It returns HTTP 201 with the saved palette and uppercase color codes, or HTTP 400 when validation fails. Palette and colors are written in one transaction.
+- `DELETE /api/palettes/:id` returns HTTP 200 on deletion, HTTP 400 for an invalid ID, or HTTP 404 if the palette does not exist. The foreign key deletes the associated colors.
+- Server-side failures are returned as HTTP 500 with a JSON message.
 
 ### Example POST request
 
